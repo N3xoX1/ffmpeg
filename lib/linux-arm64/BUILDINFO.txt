@@ -1,0 +1,17 @@
+version=7.0.3
+commit=eaddd1d7140bab19e5a4403d3c0f61fe5f59cb75
+platform=linux-arm64
+cpu=armv8-a
+neon=enabled
+nv_codec_headers_commit=c69278340ab1d5559c7d7bf0edf615dc33ddbba7
+vulkan_headers_commit=b379292b2ab6df5771ba9870d53cf8b2c9295daf
+libva_api_version=1.20.0
+link_flags=-lva-drm -lva -lm -pthread -ldl
+decoders=h264,hevc,vp8,vp9
+parsers=h264,hevc,vp8,vp9
+filters=buffer,buffersink,yadif,scale,format
+hwaccels=h264_vaapi,hevc_vaapi,vp8_vaapi,vp9_vaapi,h264_nvdec,hevc_nvdec,vp8_nvdec,vp9_nvdec,h264_vulkan,hevc_vulkan
+shared=disabled
+autodetect=disabled
+size_optimization=enabled
+strip=unneeded

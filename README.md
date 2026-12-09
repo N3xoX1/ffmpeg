@@ -55,3 +55,40 @@ Homebrew or MacPorts dependencies.
 
 `MACOSX_DEPLOYMENT_TARGET` may be set when rebuilding. It defaults to `11.0`,
 the first macOS release supporting Apple Silicon.
+
+## Linux ARM64
+
+`lib/linux-arm64/` contains the same six static libraries as `lib/linux-x64/`.
+Use the shared `include/` directory and link the archives in dependency order:
+`avfilter avformat avcodec swscale swresample avutil`. Link
+`-lva-drm -lva -lm -pthread -ldl` after the archives.
+
+The build targets ARMv8-A with NEON, keeps the H.264, HEVC, VP8 and VP9 software
+decoders, and includes `yadif`, `scale` and `format`. It builds with size
+optimization and strips unneeded symbols. The enabled hardware decoders are:
+
+| Backend | Codecs |
+| --- | --- |
+| VA-API via DRM render nodes | H.264, HEVC, VP8, VP9 |
+| NVIDIA NVDEC | H.264, HEVC, VP8, VP9 |
+| Vulkan Video | H.264, HEVC |
+
+VA-API requires libva, libva-drm and a compatible driver. NVDEC and Vulkan
+Video load their drivers at runtime. Hardware codec and profile support
+depends on the installed driver and GPU. Software decoding remains available.
+
+On Linux ARM64, install a C toolchain, Git, Make, pkg-config, and the libva
+development files (for example `build-essential git pkg-config libva-dev`
+on Debian or Ubuntu), then run:
+
+```sh
+./build_linux_arm64.sh
+```
+
+For cross-compiling, set `CROSS_PREFIX=aarch64-linux-gnu-` and point
+`PKG_CONFIG_LIBDIR` to the target libva pkg-config directories. Set
+`PKG_CONFIG_SYSROOT_DIR` if those files are in a separate sysroot.
+If the linker cannot find libva's indirect dependencies in that sysroot, pass
+`LDFLAGS="-Wl,-rpath-link,/path/to/arm64/lib"` with the target library directory.
+The script fetches pinned FFmpeg 7.0.3, NVIDIA codec headers and Vulkan headers,
+and records the build configuration in `lib/linux-arm64/BUILDINFO.txt`.
