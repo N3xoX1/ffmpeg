@@ -1,0 +1,56 @@
+name: Build macOS arm64 libraries
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - build_macos_arm64.sh
+      - .github/workflows/build-macos-arm64.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build FFmpeg
+        run: bash ./build_macos_arm64.sh
+
+      - name: Link test
+        run: |
+          cat > link_test.c <<'EOF'
+          #include <libavcodec/avcodec.h>
+          #include <libavutil/hwcontext.h>
+          #include <stdio.h>
+          int main(void) {
+              const enum AVCodecID ids[] = {AV_CODEC_ID_H264, AV_CODEC_ID_HEVC, AV_CODEC_ID_VP8, AV_CODEC_ID_VP9, AV_CODEC_ID_AV1};
+              for (unsigned i = 0; i < sizeof(ids) / sizeof(ids[0]); ++i) {
+                  const AVCodec *codec = avcodec_find_decoder(ids[i]);
+                  if (!codec) return 1;
+                  printf("%s:", codec->name);
+                  for (int j = 0;; ++j) {
+                      const AVCodecHWConfig *config = avcodec_get_hw_config(codec, j);
+                      if (!config) break;
+                      printf(" %s", av_hwdevice_get_type_name(config->device_type));
+                  }
+                  printf("\n");
+              }
+              return 0;
+          }
+          EOF
+          clang -arch arm64 -Iinclude link_test.c \
+            lib/macos-arm64/libavfilter.a lib/macos-arm64/libavcodec.a \
+            lib/macos-arm64/libswscale.a lib/macos-arm64/libavutil.a \
+            -framework CoreFoundation -framework CoreMedia -framework CoreVideo -framework VideoToolbox \
+            -o link_test
+          ./link_test | tee link_test.txt
+          for codec in h264 hevc vp9 av1; do grep -q "^$codec: videotoolbox" link_test.txt; done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64
+          path: lib/macos-arm64/
+          if-no-files-found: error
