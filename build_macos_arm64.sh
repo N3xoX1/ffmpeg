@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-FFMPEG_VERSION="7.0.3"
-FFMPEG_COMMIT="eaddd1d7140bab19e5a4403d3c0f61fe5f59cb75"
+FFMPEG_VERSION="8.1.4"
+FFMPEG_COMMIT="b591b1fc0f69af869a2462963b96ef8aeeb456b6"
 DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-11.0}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUTPUT_DIR="$SCRIPT_DIR/lib/macos-arm64"
@@ -38,7 +38,7 @@ AR="$(xcrun --sdk macosx -f ar)"
 RANLIB="$(xcrun --sdk macosx -f ranlib)"
 STRIP="$(xcrun --sdk macosx -f strip)"
 
-# Fetch the exact FFmpeg 7.0.3 release commit rather than a moving branch.
+# Fetch the exact FFmpeg release commit rather than a moving branch.
 git init -q "$SOURCE_DIR"
 git -C "$SOURCE_DIR" remote add origin https://github.com/FFmpeg/FFmpeg.git
 git -C "$SOURCE_DIR" fetch -q --depth 1 origin "$FFMPEG_COMMIT"
@@ -49,9 +49,11 @@ if [[ "$ACTUAL_COMMIT" != "$FFMPEG_COMMIT" ]]; then
     echo "error: expected FFmpeg commit $FFMPEG_COMMIT, got $ACTUAL_COMMIT" >&2
     exit 1
 fi
+# A shallow checkout has no tag, so give av_version_info() the release number like a tarball.
+printf '%s\n' "$FFMPEG_VERSION" > "$SOURCE_DIR/VERSION"
 
 COMMON_FLAGS="-arch arm64 -isysroot $SDKROOT -mmacosx-version-min=$DEPLOYMENT_TARGET"
-CONFIGURE_FLAGS="static,no-shared,pic,disable-everything,no-avdevice,no-avformat,no-swresample,no-programs,no-network,no-autodetect,decoders:h264/hevc/vp8/vp9,filter:yadif,builtin-filters:buffer/buffersink,videotoolbox,hwaccels:h264/vp9_videotoolbox"
+CONFIGURE_FLAGS="static,no-shared,pic,disable-everything,no-avdevice,no-avformat,no-swresample,no-programs,no-network,no-autodetect,decoders:h264/hevc/vp8/vp9/av1,filter:yadif,builtin-filters:buffer/buffersink,videotoolbox,hwaccels:h264/hevc/vp9/av1_videotoolbox"
 
 # Avoid accidental linkage against Homebrew/MacPorts libraries. Everything NXEmu
 # needs here is implemented inside FFmpeg or the macOS SDK.
@@ -88,18 +90,21 @@ pushd "$SOURCE_DIR" >/dev/null
     --enable-pthreads \
     --enable-videotoolbox \
     --enable-hwaccel=h264_videotoolbox \
+    --enable-hwaccel=hevc_videotoolbox \
     --enable-hwaccel=vp9_videotoolbox \
+    --enable-hwaccel=av1_videotoolbox \
     --enable-decoder=h264 \
     --enable-decoder=hevc \
     --enable-decoder=vp8 \
     --enable-decoder=vp9 \
+    --enable-decoder=av1 \
     --enable-filter=yadif \
     --host-cflags="$COMMON_FLAGS" \
     --host-ldflags="$COMMON_FLAGS" \
     --extra-cflags="$COMMON_FLAGS" \
     --extra-ldflags="$COMMON_FLAGS"
 
-for component in VIDEOTOOLBOX H264_VIDEOTOOLBOX_HWACCEL VP9_VIDEOTOOLBOX_HWACCEL; do
+for component in VIDEOTOOLBOX H264_VIDEOTOOLBOX_HWACCEL HEVC_VIDEOTOOLBOX_HWACCEL VP9_VIDEOTOOLBOX_HWACCEL AV1_VIDEOTOOLBOX_HWACCEL; do
     if ! grep -q "^#define CONFIG_${component} 1$" config.h config_components.h; then
         echo "error: FFmpeg configured without ${component}" >&2
         exit 1
@@ -138,9 +143,9 @@ sdk_version=$SDK_VERSION
 deployment_target=$DEPLOYMENT_TARGET
 configure_flags=$CONFIGURE_FLAGS
 libraries=libavcodec.a,libavfilter.a,libavutil.a,libswscale.a
-decoders=h264,hevc,vp8,vp9
+decoders=h264,hevc,vp8,vp9,av1
 filters=buffer,buffersink,yadif
-hwaccels=h264_videotoolbox,vp9_videotoolbox
+hwaccels=h264_videotoolbox,hevc_videotoolbox,vp9_videotoolbox,av1_videotoolbox
 frameworks=CoreFoundation,CoreMedia,CoreVideo,VideoToolbox
 filter_selection=yadif;buffer_and_buffersink_are_builtin
 shared=disabled

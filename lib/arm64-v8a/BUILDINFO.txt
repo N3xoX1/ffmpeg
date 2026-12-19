@@ -1,0 +1,13 @@
+version=8.1.4
+sha256=8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac
+platform=android-arm64-v8a
+api_level=28
+ndk=30.0.16248370
+cpu=armv8-a
+decoders=h264,hevc,vp8,vp9,aac,mp3,h264_mediacodec,hevc_mediacodec,vp9_mediacodec,av1_mediacodec
+parsers=h264,hevc,vp8,vp9,av1,aac,mpegaudio
+demuxers=mov,matroska
+filters=buffer,buffersink,yadif
+link_flags=-landroid -lmediandk -llog -lm
+shared=disabled
+autodetect=disabled
